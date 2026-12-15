@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install (dev)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Ruff
+        run: ruff check src tests scripts
+
+      - name: Mypy (core)
+        run: mypy src/tunecrossing/core
+
+      - name: Pytest
+        run: pytest -q
+
+      - name: Check no secrets (offline)
+        run: python scripts/check_no_secrets.py
+
+      - name: Check auth flows (offline demo)
+        run: python scripts/check_auth_flows.py
+
+      - name: CLI --check
+        run: python -m tunecrossing --check
+
+  js-check:
+    name: js-check (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax check UI app.js
+        run: node --check src/tunecrossing/ui/app.js
