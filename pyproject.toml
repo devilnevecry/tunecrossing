@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tunecrossing"
+version = "0.1.0"
+description = "Tunecrossing — «Перевези свою музыку на другой берег»: перенос музыкальных плейлистов между сервисами"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+
+[project.scripts]
+tunecrossing = "tunecrossing.app:main"
+authors = [{ name = "Tunecrossing contributors" }]
+keywords = ["music", "playlist", "transfer", "spotify", "yandex", "apple-music"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "rapidfuzz>=3.0",
+    "keyring>=24.0",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "pywebview",
+    "playwright",
+]
+dev = [
+    "pytest>=8",
+    "ruff",
+    "mypy",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"tunecrossing.ui" = ["*.html", "*.css", "*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+strict = false
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = true
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+module = "tunecrossing.core.*"
+disallow_untyped_defs = false
