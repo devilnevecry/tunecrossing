@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tunecrossing</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V5l10-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/><path d="M3 21c3-2 6 2 9 0s6 2 9 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <div>
+      <div class="brand-name" data-i18n="app.name">Tunecrossing</div>
+      <div class="tagline" data-i18n="app.tagline">Перевези свою музыку на другой берег</div>
+    </div>
+  </div>
+  <div class="topbar-controls">
+    <div class="lang-toggle" role="group" aria-label="Language / Язык">
+      <button type="button" id="lang-ru" class="toggle-btn" data-lang="ru">RU</button>
+      <button type="button" id="lang-en" class="toggle-btn" data-lang="en">EN</button>
+    </div>
+    <button type="button" id="theme-toggle" class="icon-btn" data-i18n-aria="settings.theme" aria-label="Тема оформления">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button type="button" id="settings-open" class="icon-btn" data-i18n-aria="app.settings" aria-label="Настройки">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9L19 19M19 5l-2.1 2.1M7.1 16.9L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<div id="demo-banner" class="demo-banner" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+  <span data-i18n="app.demo_banner">Демо-режим: выдуманные песни и плейлисты. Настоящая музыка не трогается.</span>
+  <button type="button" id="demo-exit" class="btn btn-secondary" data-i18n="app.demo_exit">Выйти из демо-режима</button>
+</div>
+
+<nav aria-label="Wizard steps">
+  <ol class="steps" id="steps-indicator">
+    <li><button type="button" data-goto="1" aria-current="step"><span class="step-num">1</span><span data-i18n="wizard.step.source">Откуда</span></button></li>
+    <li><button type="button" data-goto="2"><span class="step-num">2</span><span data-i18n="wizard.step.list">Список</span></button></li>
+    <li><button type="button" data-goto="3"><span class="step-num">3</span><span data-i18n="wizard.step.destination">Куда</span></button></li>
+    <li><button type="button" data-goto="4"><span class="step-num">4</span><span data-i18n="wizard.step.contents">Что переносим</span></button></li>
+    <li><button type="button" data-goto="5"><span class="step-num">5</span><span data-i18n="wizard.step.review">Проверка</span></button></li>
+  </ol>
+</nav>
+
+<main id="wizard">
+  <!-- Step 1: source -->
+  <section class="step-panel" id="step-1" aria-labelledby="step1-title">
+    <h2 id="step1-title" data-i18n="wizard.source.title">Откуда берём музыку?</h2>
+    <p class="hint" data-i18n="wizard.source.subtitle">Выберите сервис или дайте свой список.</p>
+    <div id="source-cards" class="cards" role="radiogroup" aria-labelledby="step1-title"></div>
+  </section>
+
+  <!-- Step 2: list -->
+  <section class="step-panel" id="step-2" aria-labelledby="step2-title" hidden>
+    <h2 id="step2-title" data-i18n="wizard.list.title">Дайте список</h2>
+    <p class="hint" id="step2-source-label"></p>
+    <div class="tabs" role="tablist" aria-label="List source">
+      <button type="button" role="tab" data-tab="login" id="tab-login" data-i18n="wizard.list.tab_login">Войти в источник</button>
+      <button type="button" role="tab" data-tab="link" id="tab-link" data-i18n="wizard.list.tab_link">Ссылка</button>
+      <button type="button" role="tab" data-tab="text" id="tab-text" data-i18n="wizard.list.tab_text">Текст</button>
+      <button type="button" role="tab" data-tab="file" id="tab-file" data-i18n="wizard.list.tab_file">Файл</button>
+    </div>
+
+    <div class="tab-panel" id="panel-login" role="tabpanel">
+      <p id="login-status" aria-live="polite"></p>
+      <div class="row">
+        <button type="button" id="btn-login-source" class="btn btn-primary"></button>
+        <button type="button" id="btn-logout-source" class="btn btn-secondary" data-i18n="settings.signout">Выйти</button>
+      </div>
+      <p class="hint" id="login-hint"></p>
+      <button type="button" id="btn-read-library" class="btn btn-primary" data-i18n="wizard.list.read_library">Прочитать мою библиотеку</button>
+      <ul id="library-preview" class="plain-list"></ul>
+    </div>
+
+    <div class="tab-panel" id="panel-link" role="tabpanel" hidden>
+      <label for="link-url" data-i18n="wizard.list.link_placeholder">Вставьте ссылку на публичный плейлист</label>
+      <input type="url" id="link-url" data-i18n-placeholder="wizard.list.link_placeholder" placeholder="https://…">
+      <button type="button" id="btn-check-link" class="btn btn-primary" data-i18n="wizard.list.check_link">Проверить ссылку</button>
+      <p id="link-result" aria-live="polite"></p>
+      <p class="hint" id="link-limited" hidden data-i18n="wizard.list.link_limited_embed">Это первые 100 треков — у такого списка нет точных данных для проверки совпадений</p>
+    </div>
+
+    <div class="tab-panel" id="panel-text" role="tabpanel" hidden>
+      <label for="text-input" data-i18n="wizard.list.text_placeholder">Исполнитель — Название</label>
+      <textarea id="text-input" rows="8" data-i18n-placeholder="wizard.list.text_placeholder" placeholder="Исполнитель — Название"></textarea>
+      <p class="hint" data-i18n="wizard.list.text_separators">Подойдут разделители: — – - : |</p>
+      <p id="text-count" aria-live="polite"></p>
+    </div>
+
+    <div class="tab-panel" id="panel-file" role="tabpanel" hidden>
+      <div id="drop-zone" class="drop-zone" tabindex="0">
+        <label for="file-input" class="btn btn-primary" data-i18n="wizard.list.file_choose">Выбрать файл…</label>
+        <input type="file" id="file-input" accept=".txt,.csv,.json,.m3u,.m3u8,.xml">
+        <p class="hint" data-i18n="wizard.list.file_formats">Подходят файлы: текст (.txt), таблица (.csv), JSON (.json), список (.m3u/.m3u8), библиотека iTunes (.xml)</p>
+      </div>
+      <p id="file-result" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- Step 3: destination -->
+  <section class="step-panel" id="step-3" aria-labelledby="step3-title" hidden>
+    <h2 id="step3-title" data-i18n="wizard.destination.title">Куда переносим?</h2>
+    <div id="dest-cards" class="cards" role="radiogroup" aria-labelledby="step3-title"></div>
+    <p id="dest-same-note" class="hint" hidden data-i18n="wizard.destination.same_as_source">Оттуда уже взяли музыку — выберите другой берег</p>
+    <div id="apple-sub-warning" class="notice notice-warn" hidden>
+      <span aria-hidden="true">⚠</span> <span data-i18n="wizard.destination.subscription_warning">Для переноса в Apple Music нужна активная подписка Apple Music (или пробный период). Без неё Apple не позволит создать плейлист и вернёт ошибку. Читать и искать можно и без подписки.</span>
+    </div>
+    <p id="spotify-free-note" class="notice" hidden data-i18n="wizard.destination.spotify_free_note">На бесплатном аккаунте Spotify запись может не заработать — мы не знаем заранее. Попробуем и честно скажем, если не получится.</p>
+    <p id="apple-file-notice" class="notice" hidden data-i18n="wizard.destination.apple_file_notice">Файлом в Apple Music перенести нельзя: Apple оставляет при импорте только песни, которые уже есть в вашей библиотеке. Мы подготовим файлы со списком — их можно открыть в любом плеере.</p>
+    <div id="dest-consent-block" class="consent-block" hidden>
+      <h3 data-i18n="consent.spotify.title">Продолжить неофициальным способом?</h3>
+      <p id="dest-consent-body"></p>
+      <details>
+        <summary data-i18n="common.details">Подробнее</summary>
+        <p class="hint" data-i18n="consent.details_note">Вход — только в настоящем браузере на настоящем сайте сервиса. Профиль браузера хранится на вашем компьютере; «Выйти и удалить все данные» в настройках стирает его.</p>
+      </details>
+      <div class="row">
+        <button type="button" id="btn-consent-filemode" class="btn btn-secondary" data-i18n="consent.file_mode_only">Только файловый режим</button>
+        <button type="button" id="btn-consent-continue" class="btn btn-primary" data-i18n="consent.continue">Продолжить</button>
+      </div>
+    </div>
+    <div class="row">
+      <span id="dest-login-status" aria-live="polite"></span>
+      <button type="button" id="btn-login-dest" class="btn btn-primary"></button>
+      <button type="button" id="btn-logout-dest" class="btn btn-secondary" data-i18n="settings.signout">Выйти</button>
+    </div>
+  </section>
+
+  <!-- Step 4: contents -->
+  <section class="step-panel" id="step-4" aria-labelledby="step4-title" hidden>
+    <h2 id="step4-title" data-i18n="wizard.contents.title">Что переносим?</h2>
+    <div id="groups-list" role="group" aria-label="Collections"></div>
+    <div class="field">
+      <label for="playlist-template" data-i18n="wizard.contents.playlist_name">Название нового плейлиста</label>
+      <input type="text" id="playlist-template" value="{name} (Tunecrossing)">
+      <p class="hint" data-i18n="wizard.contents.name_hint">Подсказка: {name} — название исходного плейлиста</p>
+      <p class="field-error" id="template-error" hidden></p>
+    </div>
+    <p id="contents-summary" aria-live="polite"></p>
+  </section>
+
+  <!-- Step 5: review -->
+  <section class="step-panel" id="step-5" aria-labelledby="step5-title" hidden>
+    <h2 id="step5-title" data-i18n="wizard.review.title">Проверка и перенос</h2>
+    <p id="review-summary" aria-live="polite"></p>
+    <p id="review-manual-line"></p>
+    <div class="field">
+      <label class="check-label">
+        <input type="checkbox" id="dry-run" checked>
+        <span data-i18n="wizard.review.dry_run">Сначала только проверить — ничего не менять</span>
+      </label>
+      <p class="hint" data-i18n="wizard.review.dry_run_first">При первом запуске включено всегда</p>
+    </div>
+    <div id="dryrun-confirm" class="notice notice-warn" hidden>
+      <p id="dryrun-confirm-text"></p>
+      <div class="row">
+        <button type="button" id="btn-dryrun-keep" class="btn btn-secondary" data-i18n="wizard.review.dry_run_keep">Оставить проверку</button>
+        <button type="button" id="btn-dryrun-go" class="btn btn-primary" data-i18n="wizard.review.start_move">Начать перенос</button>
+      </div>
+    </div>
+    <button type="button" id="btn-start" class="btn btn-primary btn-big" data-i18n="wizard.review.start_check">Начать проверку</button>
+
+    <div id="progress-wrap" hidden>
+      <progress id="progress-bar" max="100" value="0" aria-label="Progress"></progress>
+      <p id="progress-text" aria-live="polite"></p>
+      <p id="progress-now" aria-live="polite"></p>
+      <button type="button" id="btn-pause" class="btn btn-secondary" data-i18n="wizard.review.pause">Пауза</button>
+    </div>
+
+    <h3 data-i18n="wizard.review.results_title">Итог</h3>
+    <p id="results-counts" aria-live="polite"></p>
+    <div class="table-wrap">
+      <table id="results-table">
+        <thead><tr>
+          <th data-i18n="wizard.review.col_status">Состояние</th>
+          <th data-i18n="wizard.review.col_yours">Ваш трек</th>
+          <th id="col-found" data-i18n="wizard.review.col_found">Нашлось</th>
+          <th data-i18n="wizard.review.col_action">Действие</th>
+        </tr></thead>
+        <tbody id="results-body"></tbody>
+      </table>
+    </div>
+    <p id="done-message" aria-live="polite"></p>
+    <div class="row">
+      <button type="button" id="btn-export-csv" class="btn btn-secondary" data-i18n="wizard.review.export_csv">Экспорт отчёта CSV</button>
+      <button type="button" id="btn-new-transfer" class="btn btn-primary" data-i18n="wizard.review.new_transfer">Новый перенос</button>
+    </div>
+  </section>
+</main>
+
+<div id="error-card" class="error-card" role="alert" hidden>
+  <h3 data-i18n="error.title_what">Что случилось</h3>
+  <p id="error-message"></p>
+  <h4 data-i18n="error.title_do">Что можно сделать</h4>
+  <p id="error-hint"></p>
+  <details><summary data-i18n="error.details">Подробнее</summary><p id="error-detail" class="hint"></p></details>
+  <div class="row">
+    <button type="button" id="btn-copy-diagnostics" class="btn btn-secondary" data-i18n="error.copy_diagnostics">Скопировать диагностику</button>
+    <button type="button" id="btn-error-ok" class="btn btn-primary" data-i18n="error.understood">Понятно</button>
+  </div>
+</div>
+
+<footer class="wizard-footer">
+  <button type="button" id="btn-back" class="btn btn-secondary" data-i18n="common.back">Назад</button>
+  <span id="global-status" class="hint" aria-live="polite"></span>
+  <button type="button" id="btn-continue" class="btn btn-primary" data-i18n="common.continue">Продолжить →</button>
+</footer>
+
+<!-- Settings modal -->
+<div id="settings-panel" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <h2 id="settings-title" data-i18n="settings.title">Настройки</h2>
+    <fieldset>
+      <legend data-i18n="settings.language">Язык интерфейса</legend>
+      <label><input type="radio" name="set-lang" value="ru"> <span data-i18n="settings.language_ru">Русский</span></label>
+      <label><input type="radio" name="set-lang" value="en"> <span data-i18n="settings.language_en">English</span></label>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="settings.theme">Тема оформления</legend>
+      <label><input type="radio" name="set-theme" value="light"> <span data-i18n="settings.theme_light">Светлая</span></label>
+      <label><input type="radio" name="set-theme" value="dark"> <span data-i18n="settings.theme_dark">Тёмная</span></label>
+      <label><input type="radio" name="set-theme" value="system"> <span data-i18n="settings.theme_system">Системная</span></label>
+    </fieldset>
+    <div class="field">
+      <label class="check-label"><input type="checkbox" id="set-check-updates"> <span data-i18n="settings.update_check">Проверка обновлений при запуске</span></label>
+      <p class="hint" data-i18n="settings.update_check_note">Один запрос к GitHub при старте. Без ваших данных.</p>
+    </div>
+    <h3 data-i18n="settings.signins">Вход в сервисы</h3>
+    <ul id="settings-signins" class="plain-list"></ul>
+    <details class="first-run-help">
+      <summary data-i18n="settings.first_run_title">Если Windows/macOS показывает предупреждение</summary>
+      <p class="hint" data-i18n="settings.first_run_note">Tunecrossing версии 1 пока не подписан цифровой подписью — это нормально для бесплатного выпуска. Предупреждение не означает, что файл опасен; сверить загрузку можно по контрольной сумме (SHA-256) на странице релиза.</p>
+      <h3 data-i18n="settings.first_run_windows">Windows (SmartScreen)</h3>
+      <ol>
+        <li data-i18n="settings.first_run_windows_1">В синем окне Windows нажмите «Подробнее».</li>
+        <li data-i18n="settings.first_run_windows_2">Появится кнопка «Выполнить в любом случае» — нажмите её.</li>
+        <li data-i18n="settings.first_run_windows_3">Приложение запустится. В следующий раз предупреждение обычно не появляется.</li>
+      </ol>
+      <h3 data-i18n="settings.first_run_macos">macOS (Gatekeeper)</h3>
+      <ol>
+        <li data-i18n="settings.first_run_macos_1">Найдите Tunecrossing в папке «Программы» (Applications).</li>
+        <li data-i18n="settings.first_run_macos_2">Нажмите правой кнопкой (или с клавишей Control) по приложению и выберите «Открыть».</li>
+        <li data-i18n="settings.first_run_macos_3">В появившемся окне нажмите «Открыть» ещё раз. Либо откройте «Системные настройки → Конфиденциальность и безопасность» и нажмите «Открыть всё равно» (Open Anyway).</li>
+      </ol>
+    </details>
+    <div class="danger-zone">
+      <h3><span aria-hidden="true">⚠</span> <span data-i18n="settings.danger_zone">Опасная зона</span></h3>
+      <p data-i18n="settings.delete_all_note">Удаляет профили браузеров, входы, журнал и кэш с этого компьютера. Скачанные вами файлы не трогает.</p>
+      <button type="button" id="btn-wipe" class="btn btn-danger" data-i18n="settings.delete_all">Выйти и удалить все данные</button>
+    </div>
+    <div class="row modal-actions">
+      <button type="button" id="settings-close" class="btn btn-primary" data-i18n="settings.done">Готово</button>
+    </div>
+  </div>
+</div>
+
+<!-- Wipe confirm modal -->
+<div id="wipe-confirm" class="modal-backdrop" hidden>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="wipe-title">
+    <h2 id="wipe-title" data-i18n="settings.delete_confirm_title">Удалить все данные Tunecrossing с этого компьютера?</h2>
+    <p data-i18n="settings.delete_confirm_body">Будут удалены: выходы из Spotify, Яндекс Музыки и Apple Music; профили браузеров, где вы входили; журнал переносов, кэш и настройки. Скачанные ранее файлы (отчёты и списки) не удаляются. Это действие нельзя отменить.</p>
+    <div class="row modal-actions">
+      <button type="button" id="btn-wipe-cancel" class="btn btn-secondary" data-i18n="common.cancel">Отмена</button>
+      <button type="button" id="btn-wipe-confirm" class="btn btn-danger" data-i18n="settings.delete_confirm">Удалить все данные</button>
+    </div>
+  </div>
+</div>
+
+<!-- Consent modal (step 2 login gate reuse) -->
+<div id="consent-modal" class="modal-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <h2 id="consent-title" data-i18n="consent.spotify.title">Продолжить неофициальным способом?</h2>
+    <p id="consent-modal-body"></p>
+    <div class="row modal-actions">
+      <button type="button" id="btn-consent-modal-file" class="btn btn-secondary" data-i18n="consent.file_mode_only">Только файловый режим</button>
+      <button type="button" id="btn-consent-modal-ok" class="btn btn-primary" data-i18n="consent.continue">Продолжить</button>
+    </div>
+  </div>
+</div>
+
+<div id="update-banner" class="notice" hidden></div>
+<p id="sr-status" class="sr-only" aria-live="polite"></p>
+
+<script src="app.js"></script>
+</body>
+</html>
