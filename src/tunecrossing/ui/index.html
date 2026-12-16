@@ -59,6 +59,8 @@
     <p class="hint" id="step2-source-label"></p>
     <div class="tabs" role="tablist" aria-label="List source">
       <button type="button" role="tab" data-tab="login" id="tab-login" data-i18n="wizard.list.tab_login">Войти в источник</button>
+      <button type="button" role="tab" data-tab="likes" id="tab-likes" data-i18n="wizard.list.tab_likes">Любимые треки</button>
+      <button type="button" role="tab" data-tab="library" id="tab-library" data-i18n="wizard.list.tab_library">Плейлисты</button>
       <button type="button" role="tab" data-tab="link" id="tab-link" data-i18n="wizard.list.tab_link">Ссылка</button>
       <button type="button" role="tab" data-tab="text" id="tab-text" data-i18n="wizard.list.tab_text">Текст</button>
       <button type="button" role="tab" data-tab="file" id="tab-file" data-i18n="wizard.list.tab_file">Файл</button>
@@ -71,8 +73,19 @@
         <button type="button" id="btn-logout-source" class="btn btn-secondary" data-i18n="settings.signout">Выйти</button>
       </div>
       <p class="hint" id="login-hint"></p>
-      <button type="button" id="btn-read-library" class="btn btn-primary" data-i18n="wizard.list.read_library">Прочитать мою библиотеку</button>
+      <button type="button" id="btn-read-library" class="btn btn-primary" data-i18n="wizard.list.read_library">Прочитать плейлисты</button>
       <ul id="library-preview" class="plain-list"></ul>
+    </div>
+
+    <div class="tab-panel" id="panel-likes" role="tabpanel" hidden>
+      <p id="likes-status" aria-live="polite"></p>
+      <button type="button" id="btn-read-likes" class="btn btn-primary" data-i18n="wizard.list.read_likes">Прочитать любимые треки</button>
+      <ul id="likes-preview" class="plain-list"></ul>
+    </div>
+
+    <div class="tab-panel" id="panel-library" role="tabpanel" hidden>
+      <button type="button" id="btn-read-library-full" class="btn btn-primary" data-i18n="wizard.list.read_library">Прочитать плейлисты</button>
+      <ul id="library-preview-full" class="plain-list"></ul>
     </div>
 
     <div class="tab-panel" id="panel-link" role="tabpanel" hidden>
@@ -108,10 +121,9 @@
     <div id="apple-sub-warning" class="notice notice-warn" hidden>
       <span aria-hidden="true">⚠</span> <span data-i18n="wizard.destination.subscription_warning">Для переноса в Apple Music нужна активная подписка Apple Music (или пробный период). Без неё Apple не позволит создать плейлист и вернёт ошибку. Читать и искать можно и без подписки.</span>
     </div>
-    <p id="spotify-free-note" class="notice" hidden data-i18n="wizard.destination.spotify_free_note">На бесплатном аккаунте Spotify запись может не заработать — мы не знаем заранее. Попробуем и честно скажем, если не получится.</p>
     <p id="apple-file-notice" class="notice" hidden data-i18n="wizard.destination.apple_file_notice">Файлом в Apple Music перенести нельзя: Apple оставляет при импорте только песни, которые уже есть в вашей библиотеке. Мы подготовим файлы со списком — их можно открыть в любом плеере.</p>
     <div id="dest-consent-block" class="consent-block" hidden>
-      <h3 data-i18n="consent.spotify.title">Продолжить неофициальным способом?</h3>
+      <h3 data-i18n="consent.yandex.title">Продолжить неофициальным способом?</h3>
       <p id="dest-consent-body"></p>
       <details>
         <summary data-i18n="common.details">Подробнее</summary>

@@ -60,7 +60,7 @@ def test_bootstrap_shape(make_api) -> None:
     assert result["settings"]["language"] == "ru"
     assert result["settings"]["check_updates"] is True
     ids = [s["id"] for s in result["services"]]
-    assert ids == ["yandex", "spotify", "apple"]
+    assert ids == ["yandex", "apple"]
     for svc in result["services"]:
         assert svc["name_ru"] and svc["name_en"]
         assert "read_library" in svc["capabilities"]
@@ -80,16 +80,16 @@ def test_bootstrap_real_apple_subscription(tmp_path: Path) -> None:
 
 def test_consent_gate_blocks_then_allows(make_api) -> None:
     api = make_api()
-    blocked = api.auth_start("spotify")
+    blocked = api.auth_start("yandex")
     assert blocked["ok"] is False
     assert blocked["consent_required"] is True
     assert blocked["error"]["code"] == "consent_required"
-    allowed = api.set_consent("spotify", True)
+    allowed = api.set_consent("yandex", True)
     assert allowed["ok"] is True and allowed["consent"] is True
-    started = api.auth_start("spotify")
+    started = api.auth_start("yandex")
     assert started["ok"] is True and started["started"] is True
-    wait_for(lambda: api.auth_status("spotify")["state"] == "signed_in")
-    status = api.auth_status("spotify")
+    wait_for(lambda: api.auth_status("yandex")["state"] == "signed_in")
+    status = api.auth_status("yandex")
     assert status["account_name"] == "Демо-пользователь"
 
 

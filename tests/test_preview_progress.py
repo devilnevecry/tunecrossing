@@ -94,7 +94,7 @@ def test_bootstrap_hides_demo_by_default_and_shows_with_env(tmp_path, monkeypatc
     api = make_api(tmp_path, DemoService())
     monkeypatch.delenv("TUNECROSSING_DEMO", raising=False)
     result = api.get_bootstrap()
-    assert [s["id"] for s in result["services"]] == ["yandex", "spotify", "apple"]
+    assert [s["id"] for s in result["services"]] == ["yandex", "apple"]
     assert result["demo_available"] is False
     monkeypatch.setenv("TUNECROSSING_DEMO", "1")
     result = api.get_bootstrap()

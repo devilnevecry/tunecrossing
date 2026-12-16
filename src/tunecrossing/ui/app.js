@@ -24,23 +24,22 @@ const I18N = {
     "wizard.source.title": "Откуда берём музыку?",
     "wizard.source.subtitle": "Выберите сервис или дайте свой список.",
     "service.yandex": "Яндекс Музыка",
-    "service.spotify": "Spotify",
     "service.apple": "Apple Music",
-    "service.card_library": "Ваши плейлисты и любимые треки",
+    "service.card_library": "Ваши плейлисты",
+    "service.card_likes": "Любимые треки (Мне нравится)",
     "service.status_logged_in": "✓ Вы уже вошли",
     "service.status_logged_in_as": "✓ Вы вошли как {name}",
     "service.status_signed_out": "Не вошли",
-    "service.demo_title": "Демо-режим",
-    "service.demo_desc": "Попробовать без аккаунтов",
     "service.own_list_title": "Свой список",
     "service.own_list_desc": "Текст или файл — без входа куда-либо",
     "wizard.list.title": "Дайте список",
-    "wizard.list.tab_login": "Войти в источник",
+    "wizard.list.tab_likes": "Любимые треки",
+    "wizard.list.tab_library": "Плейлисты",
     "wizard.list.tab_link": "Ссылка",
     "wizard.list.tab_text": "Текст",
     "wizard.list.tab_file": "Файл",
-    "wizard.list.login_button": "Войти в {service}",
-    "wizard.list.read_library": "Прочитать мою библиотеку",
+    "wizard.list.read_likes": "Прочитать любимые треки",
+    "wizard.list.read_library": "Прочитать плейлисты",
     "wizard.list.link_placeholder": "Вставьте ссылку на публичный плейлист",
     "wizard.list.check_link": "Проверить ссылку",
     "wizard.list.link_found": "✓ Найдено: плейлист «{name}», {count} треков",
@@ -191,23 +190,22 @@ const I18N = {
     "wizard.source.title": "Where is your music coming from?",
     "wizard.source.subtitle": "Choose a service or provide your own list.",
     "service.yandex": "Yandex Music",
-    "service.spotify": "Spotify",
     "service.apple": "Apple Music",
-    "service.card_library": "Your playlists and liked songs",
+    "service.card_library": "Your playlists",
+    "service.card_likes": "Liked songs",
     "service.status_logged_in": "✓ Already signed in",
     "service.status_logged_in_as": "✓ Signed in as {name}",
     "service.status_signed_out": "Not signed in",
-    "service.demo_title": "Demo mode",
-    "service.demo_desc": "Try it without any accounts",
     "service.own_list_title": "Your own list",
     "service.own_list_desc": "Text or file — no sign-in anywhere",
     "wizard.list.title": "Provide your list",
-    "wizard.list.tab_login": "Sign in to source",
+    "wizard.list.tab_likes": "Liked songs",
+    "wizard.list.tab_library": "Playlists",
     "wizard.list.tab_link": "Link",
     "wizard.list.tab_text": "Text",
     "wizard.list.tab_file": "File",
-    "wizard.list.login_button": "Sign in to {service}",
-    "wizard.list.read_library": "Read my library",
+    "wizard.list.read_likes": "Read liked songs",
+    "wizard.list.read_library": "Read playlists",
     "wizard.list.link_placeholder": "Paste a link to a public playlist",
     "wizard.list.check_link": "Check link",
     "wizard.list.link_found": "✓ Found: playlist “{name}”, {count} tracks",
@@ -683,12 +681,12 @@ function renderSourceCards() {
     btn.addEventListener("click", () => selectSource(id));
     wrap.appendChild(btn);
   };
-  for (const svc of state.services.filter((s) => s.id !== "demo")) {
+  // Только Яндекс как источник
+  const svc = state.services.find(s => s.id === "yandex");
+  if (svc) {
     add(svc.id, serviceName(svc.id), t("service.card_library"),
       svc.signed_in ? (svc.account_name ? t("service.status_logged_in_as", { name: svc.account_name }) : t("service.status_logged_in")) : null);
   }
-  add("demo", t("service.demo_title"), t("service.demo_desc"), null);
-  add("own", t("service.own_list_title"), t("service.own_list_desc"), null);
 }
 function renderDestCards() {
   const wrap = $("#dest-cards");
@@ -714,38 +712,28 @@ function renderDestCards() {
     btn.addEventListener("click", () => selectDest(id));
     wrap.appendChild(btn);
   };
-  for (const svc of state.services.filter((s) => s.id !== "demo")) {
-    const sub = svc.id === "apple" ? t("wizard.destination.subscription_warning").split(".")[0] + "." : "";
-    mk(svc.id, serviceName(svc.id), sub, svc.id === state.sourceService);
+  // Только Apple как назначение
+  const appleSvc = state.services.find(s => s.id === "apple");
+  if (appleSvc) {
+    const sub = t("wizard.destination.subscription_warning").split(".")[0] + ".";
+    mk(appleSvc.id, serviceName(appleSvc.id), sub, appleSvc.id === state.sourceService);
   }
-  mk("demo", t("service.demo_title"), t("service.demo_desc"), state.sourceService === "demo");
   mk("file_mode", t("file_mode.title"), t("file_mode.result", { service: serviceName(state.sourceService || "own") }), false);
   $("#dest-same-note").hidden = !(state.sourceService && state.destService === state.sourceService);
   const appleSel = state.destService === "apple";
   $("#apple-sub-warning").hidden = !appleSel;
-  $("#spotify-free-note").hidden = state.destService !== "spotify";
   $("#apple-file-notice").hidden = !(appleSel || (state.destService === "file_mode" && state.sourceService === "apple"));
   updateDestPanel();
 }
 function selectSource(id) {
-  state.sourceService = id;
+  state.sourceService = "yandex";
+  state.destService = "apple";
   state.libraryRefs = [];
   state.libraryRead = false;
   state.linkChecked = null;
   state.sourceAuth = { state: "idle", account_name: null };
-  if (id === "own") {
-    state.listTab = "text";
-    state.listMode = "text";
-  } else if (id === "demo") {
-    state.listTab = "login";
-    state.listMode = "library";
-    state.sourceAuth = { state: "signed_in", account_name: "Демо-пользователь" };
-  } else {
-    state.listTab = "login";
-    state.listMode = "library";
-    const m = serviceMeta(id);
-    if (m && m.signed_in) state.sourceAuth = { state: "signed_in", account_name: m.account_name };
-  }
+  state.listTab = "likes";
+  state.listMode = "likes";
   renderSourceCards();
   renderDestCards();
   updateDemoBanner();
@@ -798,10 +786,16 @@ function showTab(tab) {
   state.listTab = tab;
   const own = state.sourceService === "own";
   $("#tab-login").hidden = own;
+  $("#tab-likes").hidden = own;
+  $("#tab-library").hidden = own;
   $("#tab-link").hidden = own;
+  $("#tab-text").hidden = own;
+  $("#tab-file").hidden = own;
   $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false"));
-  ["login", "link", "text", "file"].forEach((name) => { $("#panel-" + name).hidden = name !== tab; });
+  ["login", "likes", "library", "link", "text", "file"].forEach((name) => { $("#panel-" + name).hidden = name !== tab; });
   if (tab === "login") state.listMode = "library";
+  if (tab === "likes") state.listMode = "likes";
+  if (tab === "library") state.listMode = "library";
   if (tab === "link") state.listMode = "link";
   if (tab === "text") state.listMode = "text";
   if (tab === "file") state.listMode = "file";
@@ -821,7 +815,11 @@ function updateLoginPanel() {
   btn.hidden = svc === "demo";
   logoutBtn.hidden = svc === "demo" || !isSigned(svc);
   btn.textContent = t("wizard.list.login_button", { service: serviceName(svc) });
-  $("#login-hint").textContent = t("wizard.list.read_library");
+  if (state.listTab === "likes") {
+    $("#login-hint").textContent = t("wizard.list.read_likes");
+  } else {
+    $("#login-hint").textContent = t("wizard.list.read_library");
+  }
   const s = state.sourceAuth;
   if (svc === "demo") statusEl.textContent = t("service.status_logged_in_as", { name: "Демо-пользователь" });
   else if (s.state === "working") statusEl.textContent = t("status.signing_in");
@@ -1260,6 +1258,46 @@ function wire() {
     state.libraryRefs = res.playlists || [];
     state.libraryRead = true;
     const ul = $("#library-preview");
+    ul.innerHTML = "";
+    for (const ref of state.libraryRefs) {
+      const li = document.createElement("li");
+      li.textContent = ref.name + " — " + ref.track_count + " " + (state.lang === "ru" ? "треков" : "tracks");
+      ul.appendChild(li);
+    }
+    updateContinue();
+  });
+  $("#btn-read-likes").addEventListener("click", async () => {
+    setStatus(t("status.reading"));
+    const svc = state.sourceService;
+    const res = await callApi("source_read_liked", svc);
+    setStatus("");
+    if (!res || res.ok === false) return;
+    state.likesRefs = res.tracks || [];
+    state.likesRead = true;
+    const ul = $("#likes-preview");
+    ul.innerHTML = "";
+    for (const t of state.likesRefs.slice(0, 50)) {
+      const li = document.createElement("li");
+      li.textContent = (t.artists || []).join(", ") + " — " + t.title;
+      ul.appendChild(li);
+    }
+    if (state.likesRefs.length > 50) {
+      const li = document.createElement("li");
+      li.textContent = "... и ещё " + (state.likesRefs.length - 50) + " треков";
+      li.style.fontStyle = "italic";
+      ul.appendChild(li);
+    }
+    updateContinue();
+  });
+  $("#btn-read-library-full").addEventListener("click", async () => {
+    setStatus(t("status.reading"));
+    const svc = state.sourceService;
+    const res = await callApi("source_list", svc);
+    setStatus("");
+    if (!res || res.ok === false) return;
+    state.libraryRefs = res.playlists || [];
+    state.libraryRead = true;
+    const ul = $("#library-preview-full");
     ul.innerHTML = "";
     for (const ref of state.libraryRefs) {
       const li = document.createElement("li");

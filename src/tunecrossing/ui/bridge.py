@@ -33,8 +33,8 @@ from tunecrossing.core.errors import (
 from tunecrossing.core.models import MatchCandidate, Playlist, Track
 from tunecrossing.storage.db import ItemStatus, Journal
 
-REAL_SERVICES = ("yandex", "spotify", "apple")
-SERVICE_IDS = ("yandex", "spotify", "apple", "demo")
+REAL_SERVICES = ("yandex", "apple")
+SERVICE_IDS = ("yandex", "apple", "demo")
 
 
 def _cache_namespace(service_name: str) -> str:
@@ -48,7 +48,6 @@ def _cache_namespace(service_name: str) -> str:
 
 _SERVICE_NAMES = {
     "yandex": ("Яндекс Музыка", "Yandex Music"),
-    "spotify": ("Spotify", "Spotify"),
     "apple": ("Apple Music", "Apple Music"),
     "demo": ("Демо-режим", "Demo"),
 }
@@ -56,11 +55,6 @@ _SERVICE_NAMES = {
 # apple требует подписку на запись.
 _SERVICE_CAPS = {
     "yandex": {
-        "read_library": True, "read_public_link": True, "search": True,
-        "write_playlists": True, "write_likes": True,
-        "write_needs_subscription": False, "file_import_hint": False,
-    },
-    "spotify": {
         "read_library": True, "read_public_link": True, "search": True,
         "write_playlists": True, "write_likes": True,
         "write_needs_subscription": False, "file_import_hint": False,
