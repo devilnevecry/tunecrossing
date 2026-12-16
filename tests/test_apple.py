@@ -463,10 +463,14 @@ def test_create_and_add_sequence_pacing_one_by_one():
     sleep = FakeSleep()
 
     def handler(request: httpx.Request) -> httpx.Response:
-        events.append(
-            (request.method, request.url.path,
-             request.url.params.get("ids[songs]", ""))
-        )
+        added_id = ""
+        if request.content:
+            body = json.loads(request.content.decode())
+            data = body.get("data") or []
+            if data:
+                assert data[0].get("type") == "songs"
+                added_id = str(data[0].get("id", ""))
+        events.append((request.method, request.url.path, added_id))
         if request.method == "POST" and request.url.path.endswith(
             "/me/library/playlists"
         ):
