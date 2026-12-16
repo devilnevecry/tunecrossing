@@ -947,6 +947,7 @@ class PlaywrightSpotifyTransport(SpotifyTransport):
         self._context = None
         self._playwright = None
         self._pw_handle = None
+        self._started_headless = False
         self._hash_cache: dict[str, str] = {}
         # Только память текущего контекста: никогда не пишется на диск/keyring.
         self._captured_auth_headers: dict[str, str] = {}
@@ -960,12 +961,17 @@ class PlaywrightSpotifyTransport(SpotifyTransport):
             raise TransientNetworkError("Браузер Spotify не открылся.", detail="no page")
         return self._page
 
-    def ensure_started(self) -> Any:
-        """Открыть (один раз) видимый установленный браузер на профиле."""
+    def ensure_started(self, headless: bool = False) -> Any:
+        """Открыть (один раз) установленный браузер на профиле.
+
+        headless=True — тихая проба сохранённой сессии (restore): окно не
+        всплывает. Видимый режим нужен только настоящему логину (капча/2FA)
+        и поднимается сам при следующем запросе, если стартовали в фоне.
+        """
         if self._page is not None:
-            return self._page
-        if self._context is not None and self._page is not None:
-            return self._page
+            if headless or not self._started_headless:
+                return self._page
+            self.close()  # был headless, нужен видимый (логин) — перезапуск
         try:
             from playwright.sync_api import sync_playwright
         except Exception as exc:  # pragma: no cover - живой путь
@@ -985,7 +991,7 @@ class PlaywrightSpotifyTransport(SpotifyTransport):
                     context = handle.chromium.launch_persistent_context(
                         user_data_dir=user_data_dir,
                         channel=channel,
-                        headless=False,
+                        headless=headless,
                     )
                     break
                 except Exception as exc:  # канал не установлен — следующий
@@ -996,7 +1002,7 @@ class PlaywrightSpotifyTransport(SpotifyTransport):
                     context = handle.chromium.launch_persistent_context(
                         user_data_dir=user_data_dir,
                         executable_path=executable,
-                        headless=False,
+                        headless=headless,
                     )
             if context is None:
                 raise last_error or RuntimeError("no browser channel")
@@ -1010,6 +1016,7 @@ class PlaywrightSpotifyTransport(SpotifyTransport):
             raise _browser_missing_or_transient(exc, last_error) from exc
         self._pw_handle = handle
         self._context = context
+        self._started_headless = headless
         self._page = context.pages[0] if context.pages else context.new_page()
         self._own_page = True
         self._install_header_capture(self._page)
@@ -1072,6 +1079,7 @@ class PlaywrightSpotifyTransport(SpotifyTransport):
             pass
         self._context = None
         self._pw_handle = None
+        self._started_headless = False
         # _page сбрасываем только у настоящего браузера; инжектированную
         # тестовую страницу не трогаем молча — просто закрываем контекст.
         if hasattr(self, "_own_page") and self._own_page:
@@ -1784,14 +1792,17 @@ class PlaywrightBrowserAuthStrategy(AuthStrategy):
                 return False
             time.sleep(min(self._poll_interval_s, max(deadline - time.monotonic(), 0.0)))
 
-    def _ensure_transport_started(self) -> None:
+    def _ensure_transport_started(self, headless: bool = False) -> None:
         transport = self._transport
         if transport is None:
             return
         for name in ("ensure_started", "start", "launch"):
             method = getattr(transport, name, None)
             if callable(method):
-                method()
+                try:
+                    method(headless=headless)
+                except TypeError:
+                    method()
                 return
 
     def _fetch_account_name(self) -> str:
@@ -1826,9 +1837,9 @@ class PlaywrightBrowserAuthStrategy(AuthStrategy):
         return None
 
     def restore(self) -> bool:
-        """Переоткрыть контекст кратко; страница транспорта остаётся живой."""
+        """Тихая headless-проба сохранённой сессии; окно не всплывает."""
         try:
-            self._ensure_transport_started()
+            self._ensure_transport_started(headless=True)
         except Exception:
             self._signed_in = False
             return False

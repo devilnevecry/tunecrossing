@@ -836,6 +836,10 @@ class AppleAmpClient:
         self.max_retries = int(max_retries)
         self.backoff_base = float(backoff_base)
         self._sleep = sleeper or sleep or time.sleep
+        self._search_last_at: float | None = None
+        self._search_lock = threading.Lock()
+        self._storefront_probed = False
+        self._cached_storefront: str | None = None
         self._bearer_refresher = bearer_refresher or on_unauthorized
         self._owns_client = client is None
         self._client = client or httpx.Client(
@@ -1327,6 +1331,62 @@ class AppleAmpClient:
             track = track_from_amp_resource(item)
             if track is not None:
                 tracks.append(track)
+        return tracks
+
+
+    # -- поиск по каталогу с сессией (amp search) --------------------------------
+    def _account_storefront(self) -> str | None:
+        """Витрина аккаунта из /me/storefront (кэш на жизнь клиента)."""
+        if self._storefront_probed:
+            return self._cached_storefront
+        self._storefront_probed = True
+        try:
+            self._cached_storefront = self.get_storefront()
+        except Exception:  # noqa: BLE001 — фолбэк на self.storefront у вызывающего
+            self._cached_storefront = None
+        return self._cached_storefront
+
+    def _pace_search(self) -> None:
+        with self._search_lock:
+            now = time.monotonic()
+            if self._search_last_at is not None and self.pacing > 0:
+                elapsed = now - self._search_last_at
+                if elapsed < self.pacing:
+                    self._sleep(self.pacing - elapsed)
+                    now = time.monotonic()
+            self._search_last_at = now
+
+    def search_catalog(
+        self, query: Track | str, *, storefront: str | None = None, limit: int = 25
+    ) -> list[Track]:
+        """GET /catalog/{sf}/search?types=songs&term=… — основной поиск назначения.
+
+        Живой тест 2026-12-16: iTunes Search по US-сторфронту отдаёт 0/мусор
+        для значительной части каталога, а amp-search с сессией находит эти
+        треки точно. Пейсинг поисков — ``pacing`` сек (по умолчанию 1.0).
+        """
+        if isinstance(query, Track):
+            text = " ".join(
+                p for p in (*(query.artists or ()), query.title) if p).strip()
+        else:
+            text = str(query).strip()
+        if not text:
+            return []
+        sf = _normalize_storefront(
+            storefront or self._account_storefront() or self.storefront)
+        self._pace_search()
+        payload = self._request_json(
+            "GET",
+            f"/catalog/{quote(sf, safe='')}/search",
+            params={"types": "songs", "term": text, "limit": int(limit)},
+        )
+        songs = ((payload.get("results") or {}).get("songs") or {}).get("data") or []
+        tracks: list[Track] = []
+        for item in songs:
+            if isinstance(item, Mapping):
+                track = track_from_amp_resource(item)
+                if track is not None:
+                    tracks.append(track)
         return tracks
 
 
@@ -2067,6 +2127,31 @@ class AppleMusicService(MusicService):
         )
 
     # -- поиск ------------------------------------------------------------------------
+    @staticmethod
+    def _query_variants(query: Track) -> list[str]:
+        """Тексты запросов для amp-search: оригинал → чистки (скобки, *, префиксы)."""
+        artists = [str(a) for a in (query.artists or ()) if str(a).strip()]
+        title = str(query.title or "")
+
+        def build(arts: list[str], tit: str) -> str:
+            return " ".join(p for p in (*arts, tit) if p and p.strip()).strip()
+
+        clean_title = " ".join(re.sub(r"\s*\(.*?\)\s*", " ", title).replace("*", "").split())
+        clean_artists = [
+            a.split(" - ")[-1].strip() if " - " in a else a for a in artists
+        ]
+        variants: list[str] = []
+        for arts, tit in (
+            (artists, title),
+            (artists, clean_title),
+            (clean_artists, clean_title),
+            (clean_artists, title),
+        ):
+            text = build(arts, tit)
+            if text and text not in variants:
+                variants.append(text)
+        return variants
+
     def _search_itunes(self, query: Track) -> list[Track]:
         client = self._itunes_client
         if client is None:
@@ -2089,9 +2174,38 @@ class AppleMusicService(MusicService):
         return []
 
     def search_catalog(self, query: Track) -> list[Track]:
-        """ISRC exact через amp filter[isrc], если настроен; иначе iTunes."""
-        if query.isrc and self._amp_configured_for_isrc():
-            return list(self._amp().search_isrc(str(query.isrc)))
+        """amp-search с сессией — основной; iTunes — только фолбэк без сессии.
+
+        Живой тест 2026-12-16: iTunes US отдавал 0 кандидатов для треков,
+        которые amp-search находит точно (SODA LUV, BONES, JEEMBO, OG Buda…).
+        SessionExpired пробрасывается наружу (нужен перелогин), прочие ошибки
+        amp деградируют в iTunes.
+        """
+        if self._amp_configured_for_isrc():
+            amp = self._amp()
+            if query.isrc:
+                try:
+                    found = list(amp.search_isrc(str(query.isrc)))
+                    if found:
+                        return found
+                except SessionExpired:
+                    raise
+                except TunecrossingError:
+                    pass
+            amp_search = getattr(amp, "search_catalog", None)
+            if callable(amp_search):
+                # Варианты запроса только если предыдущий дал пусто: живой тест
+                # показал, что "(Prod. by …)" в названии и префиксы вида
+                # "CMW - Compton's Most Wanted" уводят поиск в 0 результатов.
+                for variant in self._query_variants(query):
+                    try:
+                        found = list(amp_search(variant))
+                    except SessionExpired:
+                        raise
+                    except TunecrossingError:
+                        break
+                    if found:
+                        return found
         return self._search_itunes(query)
 
     # -- запись -------------------------------------------------------------------------
