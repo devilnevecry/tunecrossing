@@ -13,7 +13,7 @@ import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from tunecrossing.core.models import MatchCandidate, Track
@@ -23,7 +23,7 @@ def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
 
-class ItemStatus(str, Enum):
+class ItemStatus(StrEnum):
     PENDING = "pending"
     MATCHED = "matched"
     REVIEW = "review"

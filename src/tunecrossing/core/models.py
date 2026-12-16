@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 _ISRC_STRIP_RE = re.compile(r"[\s-]+")
@@ -152,7 +152,7 @@ class PlaylistRef:
     track_count: int = 0
 
 
-class MatchConfidence(str, Enum):
+class MatchConfidence(StrEnum):
     """Зоны решения матчера (ADR-010)."""
 
     AUTO = "auto"
