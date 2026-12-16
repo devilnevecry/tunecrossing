@@ -80,6 +80,7 @@ const I18N = {
     "wizard.review.dry_run": "Сначала только проверить — ничего не менять",
     "wizard.review.dry_run_first": "При первом запуске включено всегда",
     "wizard.review.dry_run_confirm": "Мы создадим плейлисты и добавим треки в ваш {service}. Это можно будет отменить только вручную в самом сервисе.",
+    "wizard.review.no_preview": "Сначала дождитесь результатов проверки на этом экране.",
     "wizard.review.dry_run_keep": "Оставить проверку",
     "wizard.review.start_check": "Начать проверку",
     "wizard.review.start_move": "Начать перенос",
@@ -244,6 +245,7 @@ const I18N = {
     "wizard.review.dry_run": "Check first — change nothing yet",
     "wizard.review.dry_run_first": "Always on for the first run",
     "wizard.review.dry_run_confirm": "We’ll create playlists and add tracks to your {service}. You can only undo this manually inside the service.",
+    "wizard.review.no_preview": "Wait for the review results on this screen first.",
     "wizard.review.dry_run_keep": "Stay in check mode",
     "wizard.review.start_check": "Start check",
     "wizard.review.start_move": "Start move",
@@ -1024,8 +1026,9 @@ function renderCounts(items) {
 async function loadPreview() {
   setStatus(t("status.reading"));
   const res = await callApi("preview_and_match", buildJobSpec());
-  if (!res || res.ok === false) { setStatus(""); return; }
+  if (!res || res.ok === false) { state.jobId = null; $("#btn-start").disabled = true; setStatus(""); return; }
   state.jobId = res.job_id;
+  $("#btn-start").disabled = !state.jobId;
   state.previewItems = res.items || [];
   state.previewTotals = res.totals || null;
   const dry = $("#dry-run");
@@ -1084,6 +1087,7 @@ async function startTransfer() {
   await doStartTransfer(dry);
 }
 async function doStartTransfer(dry) {
+  if (state.jobId == null) { setStatus(t("wizard.review.no_preview")); loadPreview(); return; }
   $("#dryrun-confirm").hidden = true;
   state._lastDryRun = dry;
   if (!dry) {

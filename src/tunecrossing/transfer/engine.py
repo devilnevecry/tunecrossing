@@ -217,7 +217,23 @@ class TransferEngine:
                     )
                     decisions.append((idx, source_track, chosen, 100.0, "manual", "manual"))
                     continue
-                result = self.matcher.match(source_track)
+                try:
+                    result = self.matcher.match(source_track)
+                except Exception as exc:  # поиск упал (429/сеть) — failed, остальные идут дальше
+                    error_text = sanitize_diagnostics(
+                        str(exc) or exc.__class__.__name__)
+                    self.journal.update_item_status(
+                        job_id, idx, ItemStatus.FAILED,
+                        last_error=error_text, increment_attempts=True,
+                    )
+                    decisions.append(
+                        (idx, source_track, None, None, "failed", "search_failed"))
+                    self._emit({
+                        "done": idx + 1, "total": total,
+                        "current": source_track.title, "idx": idx,
+                        "group": group.name, "status": "failed",
+                    })
+                    continue
                 status_map = {
                     MatchConfidence.AUTO: ItemStatus.MATCHED,
                     MatchConfidence.REVIEW: ItemStatus.REVIEW,
@@ -275,6 +291,10 @@ class TransferEngine:
                 )
                 if raw_status == "resume" and chosen is not None:
                     item.status = "written"
+                    report.add(item)
+                    continue
+                if raw_status == "failed":
+                    item.status = "failed"
                     report.add(item)
                     continue
                 if raw_status == "review":

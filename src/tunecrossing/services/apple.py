@@ -1488,21 +1488,38 @@ class ITunesSearchClient:
         resolved_country = _normalize_storefront(
             country or storefront or self.country
         )
-        self._pace()
-        response = self._client.request(
-            "GET",
-            self._resolve("/search"),
-            params={
-                "term": str(term),
-                "media": "music",
-                "entity": "song",
-                "limit": limit,
-                "country": resolved_country,
-            },
-            headers={"Origin": MUSIC_WEB_URL, "Referer": MUSIC_WEB_URL + "/"},
-        )
-        self._raise_for_status(response)
-        return parse_itunes_search_results(_response_json(response))
+        # iTunes отдаёт 429 раньше «20/мин» при пачечном поиске — повторяем
+        # запрос после паузы (Retry-After или экспонента), а не падаем.
+        for attempt in range(4):
+            self._pace()
+            response = self._client.request(
+                "GET",
+                self._resolve("/search"),
+                params={
+                    "term": str(term),
+                    "media": "music",
+                    "entity": "song",
+                    "limit": limit,
+                    "country": resolved_country,
+                },
+                headers={"Origin": MUSIC_WEB_URL, "Referer": MUSIC_WEB_URL + "/"},
+            )
+            try:
+                self._raise_for_status(response)
+            except RateLimited as exc:
+                if attempt == 3:
+                    raise
+                retry_after = getattr(exc, "retry_after", None)
+                wait = (
+                    float(retry_after)
+                    if retry_after is not None
+                    else min(self.min_interval * (2 ** attempt), 60.0)
+                )
+                self._sleep(max(wait, 0.0))
+                continue
+            return parse_itunes_search_results(_response_json(response))
+        raise RateLimited(  # pragma: no cover — недостижимо (attempt==3 бросает выше)
+            retry_after=self.min_interval, detail="iTunes Search: 429 после повторов")
 
     parse_results = staticmethod(parse_itunes_search_results)
 

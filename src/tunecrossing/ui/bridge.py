@@ -734,7 +734,8 @@ class Api:
         try:
             jid = int(job_id)
         except (TypeError, ValueError):
-            return self._fail(ValidationError("Неверный номер переноса."))
+            return self._fail(ValidationError(
+                "Сначала выполните проверку (шаг 5) — номер переноса появится там."))
         job = self._jobs.get(jid)
         if job is None:
             grouped = self._grouped_from_journal(jid)
@@ -834,7 +835,8 @@ class Api:
         try:
             jid = int(job_id)
         except (TypeError, ValueError):
-            return self._fail(ValidationError("Неверный номер переноса."))
+            return self._fail(ValidationError(
+                "Сначала выполните проверку (шаг 5) — номер переноса появится там."))
         with self._transfers_lock:
             runtime = dict(self._transfers.get(jid) or {})
         journal = self._get_journal()
@@ -894,7 +896,8 @@ class Api:
         try:
             jid = int(job_id)
         except (TypeError, ValueError):
-            return self._fail(ValidationError("Неверный номер переноса."))
+            return self._fail(ValidationError(
+                "Сначала выполните проверку (шаг 5) — номер переноса появится там."))
         with self._transfers_lock:
             runtime = self._transfers.get(jid)
             if runtime is None:
@@ -921,7 +924,8 @@ class Api:
         try:
             jid = int(job_id)
         except (TypeError, ValueError):
-            return self._fail(ValidationError("Неверный номер переноса."))
+            return self._fail(ValidationError(
+                "Сначала выполните проверку (шаг 5) — номер переноса появится там."))
         from tunecrossing.transfer.report import Report, ReportItem, report_to_csv
 
         with self._transfers_lock:

@@ -301,9 +301,6 @@ def run_desktop(data_dir: Path | None = None) -> None:
     base.mkdir(parents=True, exist_ok=True)
     api = Api(data_dir=base)
     index = (default_ui_dir() / "index.html").resolve()
-    kwargs: dict[str, Any] = {}
-    if sys.platform.startswith("win"):
-        kwargs["gui"] = "edgechromium"
     webview.create_window(
         "Tunecrossing",
         url=index.as_uri(),
@@ -311,9 +308,11 @@ def run_desktop(data_dir: Path | None = None) -> None:
         width=1100,
         height=760,
         min_size=(900, 600),
-        **kwargs,
     )
-    webview.start()
+    start_kwargs: dict[str, Any] = {}
+    if sys.platform.startswith("win"):
+        start_kwargs["gui"] = "edgechromium"
+    webview.start(**start_kwargs)
 
 
 def main(argv: list[str] | None = None) -> int:
