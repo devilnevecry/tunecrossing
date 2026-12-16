@@ -161,13 +161,14 @@
         <button type="button" id="btn-dryrun-go" class="btn btn-primary" data-i18n="wizard.review.start_move">Начать перенос</button>
       </div>
     </div>
-    <button type="button" id="btn-start" class="btn btn-primary btn-big" data-i18n="wizard.review.start_check">Начать проверку</button>
+    <button type="button" id="btn-start" class="btn btn-primary btn-big" data-i18n="wizard.review.start_check" disabled>Начать проверку</button>
 
     <div id="progress-wrap" hidden>
       <progress id="progress-bar" max="100" value="0" aria-label="Progress"></progress>
       <p id="progress-text" aria-live="polite"></p>
       <p id="progress-now" aria-live="polite"></p>
       <button type="button" id="btn-pause" class="btn btn-secondary" data-i18n="wizard.review.pause">Пауза</button>
+      <button type="button" id="btn-preview-cancel" class="btn btn-secondary" data-i18n="wizard.review.preview_cancel" hidden>Отменить проверку</button>
     </div>
 
     <h3 data-i18n="wizard.review.results_title">Итог</h3>

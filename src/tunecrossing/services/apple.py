@@ -36,6 +36,7 @@ import base64
 import json
 import os
 import re
+import threading
 import time
 import warnings
 from collections.abc import Callable, Iterable, Mapping
@@ -1414,6 +1415,7 @@ class ITunesSearchClient:
         self._sleep = sleeper or sleep or time.sleep
         self._clock = clock or time.monotonic
         self._last_request_at: float | None = None
+        self._pace_lock = threading.Lock()
         self._owns_client = client is None
         self._client = client or httpx.Client(
             base_url=ITUNES_BASE_URL + "/",
@@ -1441,13 +1443,16 @@ class ITunesSearchClient:
         return url.lstrip("/")
 
     def _pace(self) -> None:
-        now = self._clock()
-        if self._last_request_at is not None and self.min_interval > 0:
-            elapsed = now - self._last_request_at
-            if elapsed < self.min_interval:
-                self._sleep(self.min_interval - elapsed)
-                now = self._clock()
-        self._last_request_at = now
+        # Замок: параллельные потоки (preview+transfer) не должны выпускать
+        # запросы пачкой в обход min_interval — отсюда burst и 429.
+        with self._pace_lock:
+            now = self._clock()
+            if self._last_request_at is not None and self.min_interval > 0:
+                elapsed = now - self._last_request_at
+                if elapsed < self.min_interval:
+                    self._sleep(self.min_interval - elapsed)
+                    now = self._clock()
+            self._last_request_at = now
 
     def _raise_for_status(self, response: httpx.Response) -> None:
         status = response.status_code

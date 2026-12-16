@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -67,6 +68,10 @@ _SERVICE_CAPS = {
 }
 _GENERIC_RU = "Что-то пошло не так. Попробуйте ещё раз."
 _GENERIC_EN = "Something went wrong. Please try again."
+
+
+class _PreviewCancelled(Exception):
+    """Отмена пользователем идущей проверки (шаг 5)."""
 
 
 def track_to_dict(track: Track) -> dict[str, Any]:
@@ -147,6 +152,10 @@ class Api:
         self._jobs: dict[int, dict[str, Any]] = {}
         self._transfers: dict[int, dict[str, Any]] = {}
         self._transfers_lock = threading.Lock()
+        self._previews: dict[int, dict[str, Any]] = {}
+        self._previews_lock = threading.Lock()
+        self._preview_seq = 0
+        self._active_preview: int | None = None
         self._last_error_text = ""
         from tunecrossing.app import load_settings
 
@@ -253,7 +262,11 @@ class Api:
     def get_bootstrap(self) -> dict[str, Any]:
         try:
             services: list[dict[str, Any]] = []
+            # Демо — не часть продового UI; доступно только разработчику (env).
+            include_demo = os.environ.get("TUNECROSSING_DEMO") == "1"
             for service_id in SERVICE_IDS:
+                if service_id == "demo" and not include_demo:
+                    continue
                 name_ru, name_en = _SERVICE_NAMES.get(
                     service_id, (service_id, service_id)
                 )
@@ -262,6 +275,21 @@ class Api:
                 account_name: str | None = None
                 try:
                     service = self._get_service(service_id)
+                    # Авто-восстановление сохранённой сессии без браузера:
+                    # только токеновые сервисы (Spotify открывает профиль —
+                    # его restore делается по кнопке входа, не при старте).
+                    if service_id in ("yandex", "apple"):
+                        auth = getattr(service, "auth", None)
+                        if auth is not None:
+                            try:
+                                if auth.restore():
+                                    self._auth_state[service_id] = {
+                                        "state": "signed_in",
+                                        "account_name": getattr(
+                                            auth, "display_name", None),
+                                    }
+                            except Exception:  # noqa: BLE001
+                                pass
                     caps = _caps_to_dict(getattr(service, "capabilities", None))
                     display_ru = getattr(service, "display_name_ru", "") or name_ru
                     display_en = getattr(service, "display_name_en", "") or name_en
@@ -285,7 +313,7 @@ class Api:
                 "services": services,
                 "settings": self._settings.to_dict(),
                 "version": self._version,
-                "demo_available": True,
+                "demo_available": include_demo,
             }
         except Exception as exc:  # noqa: BLE001
             return self._fail(exc)
@@ -334,7 +362,16 @@ class Api:
 
         def _run() -> None:
             try:
-                account = svc.auth.login() if svc.auth is not None else None
+                # Сначала — сохранённая сессия: браузер/пароль не нужны.
+                restored = False
+                if svc.auth is not None:
+                    try:
+                        restored = bool(svc.auth.restore())
+                    except Exception:  # noqa: BLE001
+                        restored = False
+                account = None
+                if not restored and svc.auth is not None:
+                    account = svc.auth.login()
                 if cancel.is_set():
                     try:
                         if svc.auth is not None:
@@ -557,7 +594,12 @@ class Api:
         except Exception as exc:  # noqa: BLE001
             return self._fail(exc)
 
-    def _preview_and_match(self, spec: dict[str, Any]) -> dict[str, Any]:
+    def _preview_and_match(
+        self,
+        spec: dict[str, Any],
+        progress: Callable[[dict[str, Any]], None] | None = None,
+        on_job: Callable[[int], None] | None = None,
+    ) -> dict[str, Any]:
         merged: dict[str, Any] = dict(spec)
         payload = spec.get("payload")
         if isinstance(payload, dict):
@@ -577,6 +619,8 @@ class Api:
         journal = self._get_journal()
         file_mode = destination == "file_mode"
         job_id = journal.create_job(source_service or source_kind, destination or "file_mode")
+        if on_job is not None:
+            on_job(job_id)
         if flat:
             journal.add_items(job_id, flat)
 
@@ -611,6 +655,7 @@ class Api:
             engine.run(
                 job_id, groups=playlists, dry_run=True,
                 playlist_name_template=template,
+                progress=progress,
             )
             items = self._items_for_job(job_id, grouped, destination)
             totals = {
@@ -634,6 +679,94 @@ class Api:
             ],
             "items": items,
         }
+
+    # -- асинхронная проверка (шаг 5): поток + polling прогресса -------------------
+    def preview_start(self, job_spec: dict[str, Any]) -> dict[str, Any]:
+        """Запуск проверки в фоне; один активный preview (single-flight)."""
+        with self._previews_lock:
+            active = self._previews.get(self._active_preview or -1)
+            if active is not None and active["state"] in ("reading", "running"):
+                return {"ok": True, "preview_id": self._active_preview,
+                        "started": False, "already": True}
+            self._preview_seq += 1
+            preview_id = self._preview_seq
+            entry: dict[str, Any] = {
+                "state": "reading", "done": 0, "total": 0, "current": "",
+                "job_id": None, "error": None, "result": None,
+                "cancel": threading.Event(),
+            }
+            self._previews[preview_id] = entry
+            self._active_preview = preview_id
+
+        def _progress(event: dict[str, Any]) -> None:
+            with self._previews_lock:
+                entry["state"] = "running"
+                entry["done"] = int(event.get("done") or 0)
+                entry["total"] = int(event.get("total") or 0)
+                entry["current"] = str(event.get("current") or "")
+            if entry["cancel"].is_set():
+                raise _PreviewCancelled
+
+        def _run() -> None:
+            try:
+                result = self._preview_and_match(
+                    job_spec or {},
+                    progress=_progress,
+                    on_job=lambda jid: entry.__setitem__("job_id", jid),
+                )
+                with self._previews_lock:
+                    if result.get("ok") is False:
+                        entry["state"] = "error"
+                        entry["error"] = result.get("error")
+                    else:
+                        entry["state"] = "done"
+                        entry["result"] = result
+                        entry["job_id"] = result.get("job_id", entry["job_id"])
+                        entry["done"] = entry["total"] or entry["done"]
+            except _PreviewCancelled:
+                with self._previews_lock:
+                    entry["state"] = "cancelled"
+            except Exception as exc:  # noqa: BLE001
+                with self._previews_lock:
+                    entry["state"] = "error"
+                    entry["error"] = self._error_dict(exc)
+            finally:
+                with self._previews_lock:
+                    if self._active_preview == preview_id:
+                        self._active_preview = None
+
+        threading.Thread(
+            target=_run, daemon=True, name=f"preview-{preview_id}").start()
+        return {"ok": True, "preview_id": preview_id, "started": True}
+
+    def preview_status(self, preview_id: int) -> dict[str, Any]:
+        try:
+            pid = int(preview_id)
+        except (TypeError, ValueError):
+            return self._fail(ValidationError(
+                "Сначала выполните проверку (шаг 5) — номер появится там."))
+        with self._previews_lock:
+            entry = self._previews.get(pid)
+            if entry is None:
+                return self._fail(ValidationError("Проверка не найдена."))
+            return {
+                "ok": True, "preview_id": pid, "state": entry["state"],
+                "done": entry["done"], "total": entry["total"],
+                "current_title": entry["current"], "job_id": entry["job_id"],
+                "error": entry["error"], "result": entry["result"],
+            }
+
+    def preview_cancel(self, preview_id: int) -> dict[str, Any]:
+        try:
+            pid = int(preview_id)
+        except (TypeError, ValueError):
+            return self._fail(ValidationError(
+                "Сначала выполните проверку (шаг 5) — номер появится там."))
+        with self._previews_lock:
+            entry = self._previews.get(pid)
+            if entry is not None:
+                entry["cancel"].set()
+        return {"ok": True, "preview_id": pid, "cancelled": entry is not None}
 
     def _resolve_source_groups(
         self,
@@ -694,8 +827,9 @@ class Api:
             record = by_idx.get(idx)
             status = record.status.value if record is not None else "pending"
             candidates = list(record.candidates) if record else []
-            if not candidates and status in ("review", "not_found") and destination:
+            if not candidates and status == "review" and destination:
                 # Кэш матчера не хранит top-5: добираем кандидатов поиском для UI.
+                # Только review: для not_found повторный поиск — тот же запрос.
                 candidates = self._fallback_candidates(track, destination)
             items.append({
                 "idx": idx, "group": _group_for_idx(idx, grouped),

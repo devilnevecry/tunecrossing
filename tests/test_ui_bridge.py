@@ -55,20 +55,18 @@ def test_bootstrap_shape(make_api) -> None:
     api = make_api()
     result = api.get_bootstrap()
     assert result["ok"] is True
-    assert result["demo_available"] is True
+    assert result["demo_available"] is False  # демо скрыто; env TUNECROSSING_DEMO=1
     assert result["version"]
     assert result["settings"]["language"] == "ru"
     assert result["settings"]["check_updates"] is True
     ids = [s["id"] for s in result["services"]]
-    assert ids == ["yandex", "spotify", "apple", "demo"]
+    assert ids == ["yandex", "spotify", "apple"]
     for svc in result["services"]:
         assert svc["name_ru"] and svc["name_en"]
         assert "read_library" in svc["capabilities"]
         assert "needs_consent" in svc and "needs_subscription_for_write" in svc
     apple = next(s for s in result["services"] if s["id"] == "apple")
     assert apple["needs_consent"] is True
-    demo = next(s for s in result["services"] if s["id"] == "demo")
-    assert demo["needs_consent"] is False
 
 
 def test_bootstrap_real_apple_subscription(tmp_path: Path) -> None:

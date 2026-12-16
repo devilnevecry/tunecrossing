@@ -81,6 +81,8 @@ const I18N = {
     "wizard.review.dry_run_first": "При первом запуске включено всегда",
     "wizard.review.dry_run_confirm": "Мы создадим плейлисты и добавим треки в ваш {service}. Это можно будет отменить только вручную в самом сервисе.",
     "wizard.review.no_preview": "Сначала дождитесь результатов проверки на этом экране.",
+    "wizard.review.preview_cancel": "Отменить проверку",
+    "wizard.review.preview_cancelled": "Проверка отменена. Можно вернуться назад и попробовать снова.",
     "wizard.review.dry_run_keep": "Оставить проверку",
     "wizard.review.start_check": "Начать проверку",
     "wizard.review.start_move": "Начать перенос",
@@ -246,6 +248,8 @@ const I18N = {
     "wizard.review.dry_run_first": "Always on for the first run",
     "wizard.review.dry_run_confirm": "We’ll create playlists and add tracks to your {service}. You can only undo this manually inside the service.",
     "wizard.review.no_preview": "Wait for the review results on this screen first.",
+    "wizard.review.preview_cancel": "Cancel check",
+    "wizard.review.preview_cancelled": "Check cancelled. Go back and try again.",
     "wizard.review.dry_run_keep": "Stay in check mode",
     "wizard.review.start_check": "Start check",
     "wizard.review.start_move": "Start move",
@@ -442,6 +446,18 @@ class MockApi {
         not_found: items.filter((x) => x.status === "not_found").length },
       groups: [{ name: "Вечер у реки", kind: "playlist", track_count: items.length }], items };
   }
+  async preview_start(jobSpec) {
+    this._previewResult = await this.preview_and_match(jobSpec);
+    this._previewState = "done";
+    return { ok: true, preview_id: 1, started: true };
+  }
+  async preview_status(previewId) {
+    const r = this._previewResult || {};
+    return { ok: true, preview_id: previewId, state: this._previewState || "done",
+      done: (r.items || []).length, total: (r.items || []).length, current_title: "",
+      job_id: r.job_id || null, error: null, result: this._previewState === "done" ? r : null };
+  }
+  async preview_cancel() { this._previewState = "cancelled"; return { ok: true, cancelled: true }; }
   async transfer_start(jobId, dryRun, manualChoices) {
     const total = (this._preview || []).length || 4;
     clearInterval(this._runtime[jobId] && this._runtime[jobId]._timer);
@@ -614,6 +630,7 @@ function goToStep(n) {
     const num = btn.querySelector(".step-num");
     if (num) num.textContent = s < n ? "✓" : String(s);
   });
+  if (n !== 5) clearInterval(state.previewTimer);
   $("#btn-back").hidden = n === 1;
   $("#btn-continue").hidden = n === 5;
   updateContinue();
@@ -1025,19 +1042,57 @@ function renderCounts(items) {
 }
 async function loadPreview() {
   setStatus(t("status.reading"));
-  const res = await callApi("preview_and_match", buildJobSpec());
-  if (!res || res.ok === false) { state.jobId = null; $("#btn-start").disabled = true; setStatus(""); return; }
-  state.jobId = res.job_id;
-  $("#btn-start").disabled = !state.jobId;
-  state.previewItems = res.items || [];
-  state.previewTotals = res.totals || null;
-  const dry = $("#dry-run");
-  if (!state.settings.dry_run_first_run_done) dry.checked = true;
-  state._lastDryRun = dry.checked;
-  $("#btn-export-csv").disabled = !state.jobId;
-  renderPreview();
-  setStatus("");
-  updateStartLabel();
+  state.jobId = null;
+  $("#btn-start").disabled = true;
+  $("#progress-wrap").hidden = false;
+  $("#btn-preview-cancel").hidden = false;
+  $("#btn-pause").disabled = true;
+  const res = await callApi("preview_start", buildJobSpec());
+  if (!res || res.ok === false || res.preview_id == null) { $("#btn-preview-cancel").hidden = true; setStatus(""); return; }
+  state._previewId = res.preview_id;
+  await pollPreview(res.preview_id);
+}
+async function pollPreview(previewId) {
+  clearInterval(state.previewTimer);
+  state.previewTimer = setInterval(async () => {
+    const st = await api.preview_status(previewId);
+    if (!st || st.ok === false) return;
+    const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
+    const bar = $("#progress-bar");
+    bar.max = 100; bar.value = pct;
+    bar.setAttribute("aria-valuenow", String(pct));
+    $("#progress-text").textContent = st.state === "reading" ? t("status.reading")
+      : t("wizard.review.progress_done", { done: st.done, total: st.total });
+    $("#progress-now").textContent = st.current_title ? t("wizard.review.progress_now", { track: st.current_title }) : "";
+    $("#btn-preview-cancel").hidden = !(st.state === "reading" || st.state === "running");
+    if (st.state === "done") {
+      clearInterval(state.previewTimer);
+      $("#btn-preview-cancel").hidden = true;
+      const res = st.result || {};
+      state.jobId = res.job_id;
+      state.previewItems = res.items || [];
+      state.previewTotals = res.totals || null;
+      const dry = $("#dry-run");
+      if (!state.settings.dry_run_first_run_done) dry.checked = true;
+      state._lastDryRun = dry.checked;
+      $("#btn-export-csv").disabled = !state.jobId;
+      $("#btn-start").disabled = !state.jobId;
+      renderPreview();
+      setStatus("");
+      updateStartLabel();
+    } else if (st.state === "cancelled") {
+      clearInterval(state.previewTimer);
+      $("#btn-preview-cancel").hidden = true;
+      $("#btn-start").disabled = true;
+      setStatus(t("wizard.review.preview_cancelled"));
+    } else if (st.state === "error") {
+      clearInterval(state.previewTimer);
+      $("#btn-preview-cancel").hidden = true;
+      $("#btn-start").disabled = true;
+      if (st.error) showError(st.error);
+      setStatus("");
+    }
+  }, 500);
 }
 function updateStartLabel() {
   const dry = $("#dry-run").checked;
@@ -1292,6 +1347,7 @@ function wire() {
   });
   $("#btn-dryrun-go").addEventListener("click", () => doStartTransfer(false));
   $("#btn-start").addEventListener("click", startTransfer);
+$("#btn-preview-cancel").addEventListener("click", () => { if (state._previewId != null) api.preview_cancel(state._previewId); });
   $("#btn-pause").addEventListener("click", async () => {
     if (!state.jobId) return;
     const btn = $("#btn-pause");
