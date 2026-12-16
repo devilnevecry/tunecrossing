@@ -1249,13 +1249,14 @@ class AppleAmpClient:
         """Добавить треки в плейлист библиотеки по одному, сохраняя порядок.
 
         Каждый трек — отдельный POST
-        ``/v1/me/library/playlists/{pid}/tracks?ids[songs]={apple_id}``
-        (amp-вариант library-эндпоинта ``/v1/me/library?ids[songs]=...``,
-        уточнённый id плейлиста); пачечная отправка порядок не гарантирует
-        (songmirror, RESEARCH §4.2), поэтому шлём по одному с паузой
-        ``pacing`` между треками. На 429 — тот же трек повторно после
-        ``Retry-After`` или экспоненциального бэкоффа, до ``max_retries``
-        повторов, дальше `RateLimited`.
+        ``/v1/me/library/playlists/{pid}/tracks`` с JSON-телом
+        ``{"data": [{"id": apple_id, "type": "songs"}]}``. Живой тест
+        2026-12-16: форма только с ``?ids[songs]=`` отклоняется HTTP 400
+        code 40006 «Missing Request Body», с телом — 204. Пачечная отправка
+        порядок не гарантирует (songmirror, RESEARCH §4.2), поэтому шлём по
+        одному с паузой ``pacing`` между треками. На 429 — тот же трек
+        повторно после ``Retry-After`` или экспоненциального бэкоффа, до
+        ``max_retries`` повторов, дальше `RateLimited`.
         """
         target = pid or playlist_id
         if not target:
@@ -1268,7 +1269,9 @@ class AppleAmpClient:
             attempt = 0
             while True:
                 response = self._send(
-                    "POST", path, params={"ids[songs]": str(apple_id)}
+                    "POST",
+                    path,
+                    json_body={"data": [{"id": str(apple_id), "type": "songs"}]},
                 )
                 if response.status_code == 429:
                     if attempt < self.max_retries:
@@ -2194,9 +2197,12 @@ class AppleMusicService(MusicService):
                     pass
             amp_search = getattr(amp, "search_catalog", None)
             if callable(amp_search):
-                # Варианты запроса только если предыдущий дал пусто: живой тест
-                # показал, что "(Prod. by …)" в названии и префиксы вида
-                # "CMW - Compton's Most Wanted" уводят поиск в 0 результатов.
+                # Варианты запроса сливаются: живой тест показал, что запрос
+                # "CMW - Compton's Most Wanted …" возвращает чужие треки, а
+                # чистый "Compton's Most Wanted …" — точный; одного непустого
+                # ответа мало, матчер выбирает по скору из всех вариантов.
+                merged: list[Track] = []
+                seen_ids: set[str] = set()
                 for variant in self._query_variants(query):
                     try:
                         found = list(amp_search(variant))
@@ -2204,8 +2210,13 @@ class AppleMusicService(MusicService):
                         raise
                     except TunecrossingError:
                         break
-                    if found:
-                        return found
+                    for track in found:
+                        key = track.source_id or f"{track.artists}|{track.title}"
+                        if key not in seen_ids:
+                            seen_ids.add(key)
+                            merged.append(track)
+                if merged:
+                    return merged
         return self._search_itunes(query)
 
     # -- запись -------------------------------------------------------------------------
