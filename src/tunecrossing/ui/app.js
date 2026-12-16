@@ -340,7 +340,7 @@ class MockApi {
   constructor() {
     this._settings = {
       language: "ru", theme: "light", check_updates: true,
-      update_repo: "tunecrossing/tunecrossing",
+      update_repo: "devilnevecry/tunecrossing",
       consents: { yandex: false, spotify: false, apple: false },
       dry_run_first_run_done: false,
     };
@@ -494,7 +494,7 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 const state = {
   step: 1,
   lang: "ru",
-  settings: { language: "ru", theme: "light", check_updates: true, consents: {}, update_repo: "tunecrossing/tunecrossing", dry_run_first_run_done: false },
+  settings: { language: "ru", theme: "light", check_updates: true, consents: {}, update_repo: "devilnevecry/tunecrossing", dry_run_first_run_done: false },
   services: [],
   sourceService: null, // yandex|spotify|apple|demo|own
   listTab: "login",
@@ -1328,7 +1328,7 @@ function wire() {
     $("#settings-panel").hidden = true;
     const res = await callApi("wipe_all_data");
     if (res && res.ok === false) return;
-    state.settings = { language: state.lang, theme: state.settings.theme, check_updates: true, consents: {}, update_repo: "tunecrossing/tunecrossing", dry_run_first_run_done: false };
+    state.settings = { language: state.lang, theme: state.settings.theme, check_updates: true, consents: {}, update_repo: "devilnevecry/tunecrossing", dry_run_first_run_done: false };
     state.sourceService = null; state.destService = null;
     state.jobId = null; state.previewItems = []; state.manualChoices = {};
     state.sourceAuth = { state: "idle", account_name: null };

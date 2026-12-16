@@ -205,7 +205,7 @@ def test_check_updates_available_and_disabled(tmp_path: Path, dest: DemoService)
         return dest
 
     def fetcher(repo: str) -> dict:
-        assert repo == "tunecrossing/tunecrossing"
+        assert repo == "devilnevecry/tunecrossing"
         return {"tag_name": "v9.9.9", "html_url": "https://example.test/releases/v9.9.9"}
 
     api = Api(data_dir=tmp_path, journal=Journal(":memory:"),

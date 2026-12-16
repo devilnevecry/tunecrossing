@@ -949,7 +949,7 @@ class Api:
                 "latest_version": None, "url": None,
                 "current_version": self._version,
             }
-        repo = self._settings.update_repo or "tunecrossing/tunecrossing"
+        repo = self._settings.update_repo or "devilnevecry/tunecrossing"
         try:
             fetcher = self._update_fetcher or _default_update_fetcher
             payload = fetcher(repo)

@@ -24,7 +24,7 @@ from tunecrossing import __version__
 APP_DIR_NAME = "Tunecrossing"
 DB_FILENAME = "tunecrossing.db"
 SETTINGS_FILENAME = "settings.json"
-DEFAULT_UPDATE_REPO = "tunecrossing/tunecrossing"
+DEFAULT_UPDATE_REPO = "devilnevecry/tunecrossing"
 _KEYRING_SERVICE = "tunecrossing"
 # Известные записи keyring, удаляемые при полном wipe (ARCHITECTURE §10).
 _KEYRING_KEYS: tuple[tuple[str, str], ...] = (

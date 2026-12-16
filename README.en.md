@@ -11,7 +11,7 @@ Move playlists and liked songs between Yandex Music, Spotify and Apple Music —
 
 ## Download
 
-**[Download the latest release](https://github.com/tunecrossing/tunecrossing/releases/latest)** <!-- placeholder until the repository is published -->
+**[Download the latest release](https://github.com/devilnevecry/tunecrossing/releases/latest)** <!-- placeholder until the repository is published -->
 
 - **Windows:** download `Tunecrossing-windows-x64.zip`, unzip, run `Tunecrossing/Tunecrossing.exe`. Nothing to install.
 - **macOS:** download `Tunecrossing-macos.zip`, unzip, drag `Tunecrossing.app` into Applications.
@@ -90,7 +90,7 @@ No. It only reads and adds. It never deletes tracks, playlists or favorites.
 
 1. In the error card, click **“Copy diagnostics”** — safe text with no tokens or passwords (versions, stage, error codes, counters).
 2. If a service dropped your sign-in, the wizard offers to **sign in again** in the browser; progress is preserved — re-login is a normal scenario, not a crash.
-3. Open a [GitHub issue](https://github.com/tunecrossing/tunecrossing/issues): what you did, what you expected, what happened, plus the copied diagnostics. **Never attach passwords, tokens, cookies or screenshots containing them.**
+3. Open a [GitHub issue](https://github.com/devilnevecry/tunecrossing/issues): what you did, what you expected, what happened, plus the copied diagnostics. **Never attach passwords, tokens, cookies or screenshots containing them.**
 
 ## For developers
 
