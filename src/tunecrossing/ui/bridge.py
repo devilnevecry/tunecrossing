@@ -36,6 +36,16 @@ from tunecrossing.storage.db import ItemStatus, Journal
 REAL_SERVICES = ("yandex", "spotify", "apple")
 SERVICE_IDS = ("yandex", "spotify", "apple", "demo")
 
+
+def _cache_namespace(service_name: str) -> str:
+    """Неймспейс кэша матчера; версия — после смены поискового бэкенда Apple.
+
+    Старые iTunes-кэши содержали ложные not_found (2026-12-16): amp-search
+    находит эти треки, поэтому кэш Apple живёт под новым ключом.
+    """
+    name = str(service_name or "")
+    return f"{name}:amp-search-v1" if name == "apple" else name
+
 _SERVICE_NAMES = {
     "yandex": ("Яндекс Музыка", "Yandex Music"),
     "spotify": ("Spotify", "Spotify"),
@@ -645,7 +655,8 @@ class Api:
             dest_service = self._get_service(destination)
             matcher = Matcher(
                 service=dest_service, cache=journal,
-                dest_service=getattr(dest_service, "name", destination) or destination,
+                dest_service=_cache_namespace(
+                    getattr(dest_service, "name", destination) or destination),
             )
             engine = TransferEngine(dest_service, journal, matcher, sleep=lambda _s: None)
             playlists = [
@@ -922,7 +933,8 @@ class Api:
                 dest = self._get_service(job["destination"] or "demo")
                 matcher = Matcher(
                     service=dest, cache=journal,
-                    dest_service=getattr(dest, "name", "") or job["destination"],
+                    dest_service=_cache_namespace(
+                        getattr(dest, "name", "") or job["destination"]),
                 )
                 engine = TransferEngine(dest, journal, matcher, sleep=lambda _s: None)
                 playlists = [
