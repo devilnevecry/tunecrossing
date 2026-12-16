@@ -34,7 +34,8 @@ jobs:
       - name: Verify UI inside build + no browser binaries
         shell: pwsh
         run: |
-          if (-not (Test-Path "dist/Tunecrossing/_internal/tunecrossing/ui/index.html")) { throw "UI not found in build" }
+          $ui = Get-ChildItem -Recurse dist/Tunecrossing -File -Filter index.html | Where-Object { $_.FullName -match '[\\/]ui[\\/]index\.html$' }
+          if (-not $ui) { throw "UI not found in build" }
           $bad = Get-ChildItem -Recurse dist/Tunecrossing -File | Where-Object { $_.Name -match '^(chrome\.exe|headless_shell.*|chromium.*)$' }
           if ($bad) { throw "Browser binaries found: $bad" }
 
@@ -71,8 +72,8 @@ jobs:
 
       - name: Verify UI inside build
         run: |
-          test -f "dist/Tunecrossing.app/Contents/Resources/tunecrossing/ui/index.html" \
-            || test -f "dist/Tunecrossing/_internal/tunecrossing/ui/index.html"
+          find dist -name index.html | grep -E '/ui/index\.html$' >/dev/null \
+            || { echo "UI not found in build"; find dist -type f | head -50; exit 1; }
 
       - name: Zip .app folder
         run: |

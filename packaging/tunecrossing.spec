@@ -18,6 +18,13 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 datas = []
 datas += collect_data_files("tunecrossing.ui", includes=["*.html", "*.css", "*.js"])
+# Явный путь к UI из файловой системы — не зависим от того, как pip-editable
+# резолвит пакет tunecrossing.ui в CI (collect_data_files там может дать пусто).
+import os as _os
+
+_ui_src = _os.path.join(_os.path.abspath(SPECPATH), "..", "src", "tunecrossing", "ui")
+if _os.path.isfile(_os.path.join(_ui_src, "index.html")):
+    datas.append((_ui_src, "tunecrossing/ui"))
 # playwright driver node и метаданные пакета — без браузеров (см. excludes ниже)
 try:
     datas += collect_data_files("playwright", includes=["driver/package/*", "*.json"])
